@@ -2,5 +2,5 @@ pandas
 seaborn
 scikit-learn
 tensorflow
-pytest
+pytest==8.3.4
 yapf
