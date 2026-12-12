@@ -95,10 +95,9 @@ def encode_categorical_variables(data: pd.DataFrame) -> pd.DataFrame:
 def prepare_regression_data(
         data: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
     """Preparing data for the regression task."""
-    # TODO: your code
-
-    X = None
-    y = None
+    drop_cols = [col for col in ("quality", "type") if col in data.columns]
+    X = data.drop(columns=drop_cols)
+    y = data["quality"]
 
     return X, y
 
@@ -109,9 +108,24 @@ def build_regression_model(input_dim: int) -> keras.Model:
     
     Use `keras.layers.Input` and `keras.layers.Dense`.
     """
-    model = keras.Sequential()
+    if input_dim <= 0:
+        raise ValueError("input_dim must be a positive integer")
+    
+    model = keras.Sequential(
+        [
+            keras.layers.Input(shape=(input_dim,)),
+            keras.layers.Dense(64, activation="relu"),
+            keras.layers.Dense(32, activation="relu"),
+            keras.layers.Dense(16, activation="relu"),
+            keras.layers.Dense(1)
+        ]
+    )
 
-    # TODO: your code
+    model.compile(
+        loss="mean_squared_error",
+        optimizer="adam",
+        metrics=["mse"]
+    )
 
     return model
 
@@ -122,9 +136,14 @@ def train_regression_model(model: keras.Model,
                            epochs: int = 50,
                            batch_size: int = 32) -> keras.callbacks.History:
     """Training the neural network regressor."""
-    # TODO: your code
-
-    history = None
+    history = model.fit(
+        X_train,
+        y_train,
+        epochs=epochs,
+        batch_size=batch_size,
+        validation_split=0.2,
+        verbose=1
+    )
 
     return history
 
@@ -133,10 +152,16 @@ def evaluate_regression_model(
         model: keras.Model, X_test: pd.DataFrame,
         y_test: pd.Series) -> dict[str, float | np.ndarray]:
     """Evaluating the neural network regressor."""
-    # TODO: your code
-
     # Model evaluation
-    results = {'MSE': 0.0, 'R2': 0.0}
+    y_pred = model.predict(X_test, verbose=0).reshape(-1)
+    y_true = np.asarray(y_test).reshape(-1)
+    
+    mse = float(mean_squared_error(y_true, y_pred))
+    r2 = float(r2_score(y_true, y_pred))
+    results = {
+        'MSE': mse,
+        'R2': r2
+    }
 
     return results
 
