@@ -14,14 +14,36 @@ import keras
 sns.set_style('whitegrid')
 
 
+def _read_wine_csv(file_path: str, wine_type: str) -> pd.DataFrame:
+    df = pd.read_csv(file_path, sep=None, engine="python")
+    df.columns = [col.strip().strip('"').strip("'").lower() for col in df.columns]
+    df["type"] = wine_type
+    
+    return df 
+
+
 def load_data(red_path: str, white_path: str) -> pd.DataFrame:
     """
     Loading and combining datasets of red and white wine.
 
     Note: Don't forget to add the 'type' characteristic
     """
-    # TODO: your code
-    data = None
+    red_df = _read_wine_csv(red_path, "red")
+    white_df = _read_wine_csv(white_path, "white")
+    
+    red_cols = set(red_df.columns)
+    white_cols = set(white_df.columns)
+    if red_cols != white_cols:
+        missing_in_red = sorted(white_cols - red_cols)
+        missing_in_white = sorted(red_cols - white_cols)
+        raise ValueError(
+            "Incompatible dataset schemas: "
+            f"missing in red = {missing_in_red}, missing in white = {missing_in_white}"
+        )
+        
+    white_df = white_df[red_df.columns]
+    data = pd.concat([red_df, white_df], ignore_index=True)
+    data = data.dropna().drop_duplicates().reset_index(drop=True)
 
     return data
 
@@ -30,7 +52,16 @@ def remove_outliers(df: pd.DataFrame, features: pd.Index) -> pd.DataFrame:
     """Removing outliers from the dataset using the IQR method."""
     df_clean = df.copy()
 
-    # TODO: your code
+    mask = pd.Series(True, index=df_clean.index)
+    for col in features:
+        q1 = df_clean[col].quantile(0.25)
+        q3 = df_clean[col].quantile(0.75)
+        iqr = q3 - q1
+        lower_bound = q1 - 1.5 * iqr
+        upper_bound = q3 + 1.5 * iqr
+        mask &=(df_clean[col] >= lower_bound) & (df_clean[col] <= upper_bound)
+        
+    df_clean = df_clean.loc[mask].reset_index(drop=True)
 
     return df_clean
 
@@ -40,9 +71,9 @@ def scale_features(
     X_test: pd.DataFrame
 ) -> tuple[np.ndarray, np.ndarray]:
     """Standardization of features."""
-    # TODO: your code
-    X_train_scaled = None
-    X_test_scaled = None
+    scaler = StandardScaler()
+    X_train_scaled = scaler.fit_transform(X_train)
+    X_test_scaled = scaler.transform(X_test)
 
     return X_train_scaled, X_test_scaled
 
@@ -54,8 +85,9 @@ def encode_categorical_variables(data: pd.DataFrame) -> pd.DataFrame:
     This time you need to use LabelEncoder
     """
     data_encoded = data.copy()
-
-    # TODO: your code
+    if "type" in data_encoded.columns:
+        encoder = LabelEncoder()
+        data_encoded["type"] = encoder.fit_transform(data_encoded["type"])
 
     return data_encoded
 
