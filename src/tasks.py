@@ -175,10 +175,22 @@ def prepare_classification_data(
     into a one-hot encoded vector.
     """
     # Categorization of quality ratings
-    # TODO: your code
-
-    X = None
-    y = None
+    prepared_df = data.copy()
+    
+    def _map_quality_class(score: int | float) -> int:
+        if score <= 5:
+            return 0
+        if score <= 7:
+            return 1
+        return 2
+    
+    prepared_df["quality_label"] = prepared_df["quality"].apply(_map_quality_class)
+    
+    drop_cols = [
+        col for col in ("quality", "type", "quality_label") if col in prepared_df.columns
+    ]
+    X = prepared_df.drop(columns=drop_cols)
+    y = keras.utils.to_categorical(prepared_df["quality_label"], num_classes=3)
 
     return X, y
 
@@ -190,9 +202,26 @@ def build_classification_model(input_dim: int,
     
     Use `keras.layers.Input` and `keras.layers.Dense`.
     """
-    model = keras.Sequential()
+    if input_dim <= 0:
+        raise ValueError("input_dim must be a positive integer")
+    if num_classes <= 1:
+        raise ValueError("num_classes must be greater than 1")
+    
+    model = keras.Sequential(
+        [
+            keras.layers.Input(shape=(input_dim,)),
+            keras.layers.Dense(64, activation="relu"),
+            keras.layers.Dense(32, activation="relu"),
+            keras.layers.Dense(16, activation="relu"),
+            keras.layers.Dense(num_classes, activation="softmax"),
+        ]
+    )
 
-    # TODO: your code
+    model.compile(
+        loss="categorical_crossentropy",
+        optimizer="adam",
+        metrics=["accuracy"]
+    )
 
     return model
 
@@ -203,9 +232,14 @@ def train_classification_model(model,
                                epochs=50,
                                batch_size=32) -> keras.callbacks.History:
     """Training the neural network classifier."""
-    # TODO: your code
-
-    history = None
+    history = model.fit(
+        X_train,
+        y_train,
+        epochs=epochs,
+        batch_size=batch_size,
+        validation_split=0.2,
+        verbose=1,
+    )
 
     return history
 
@@ -214,10 +248,27 @@ def evaluate_classification_model(
         model: keras.Model, X_test: pd.DataFrame,
         y_test: pd.Series) -> dict[str, float | str | dict]:
     """Evaluating the neural network classifier."""
-    # TODO: your code
-
-    # Model evaluation
-    results = {'report': "", 'accuracy': 0.0}
+    y_pred_probs = model.predict(X_test, verbose=0)
+    y_pred_classes = np.argmax(y_pred_probs, axis=1)
+    
+    y_true_arr = np.asarray(y_test)
+    if y_true_arr.ndim > 1 and y_true_arr.shape[1] > 1:
+        y_true_classes = np.argmax(y_true_arr, axis=1)
+    else:
+        y_true_classes = y_true_arr.reshape(-1)
+        
+    accuracy = float(accuracy_score(y_true_classes, y_pred_classes))
+    report = classification_report(
+        y_true_classes,
+        y_pred_classes,
+        zero_division=0
+    )
+    
+    results = {
+        'report': report,
+        'accuracy': accuracy
+    }
+    
     return results
 
 

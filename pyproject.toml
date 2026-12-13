@@ -2,3 +2,6 @@
 pythonpath = [
   "src"
 ]
+filterwarnings = [
+  "ignore:.*__array__ implementation doesn't accept a copy keyword.*:DeprecationWarning",
+]
